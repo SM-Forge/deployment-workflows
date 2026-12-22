@@ -1,5 +1,5 @@
 name: Node verify
-description: Install, lint, format check, typecheck, unit tests with coverage threshold, build (contract: README).
+description: "Install, lint, format check, typecheck, unit tests with coverage threshold, build (contract: README)."
 inputs:
   node-version: { default: "22" }
   working-directory: { default: "." }

@@ -1,5 +1,5 @@
 name: Sonar (Maven)
-description: SonarCloud analysis + quality gate via the Maven plugin. Same job as maven-verify, after it.
+description: "SonarCloud analysis + quality gate via the Maven plugin. Same job as maven-verify, after it."
 inputs:
   sonar-token: { required: true }
   project-key: { required: true }
