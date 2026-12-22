@@ -21,12 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }   # Sonar needs history for new-code detection
-      - uses: SM-Forge/deployment-workflows/.github/actions/maven-verify@b6c4174774eaca9122b1e47b9bfc1f780cdd3077 # v1.0.3
+      - uses: SM-Forge/deployment-workflows/.github/actions/maven-verify@3e67713ca82203e44667316e47cdf818c03ce74a # v1.0.4
         with:
           java-version: ${{ inputs.java-version }}
           working-directory: ${{ inputs.working-directory }}
           coverage-threshold: ${{ inputs.coverage-threshold }}
-      - uses: SM-Forge/deployment-workflows/.github/actions/sonar-maven@b6c4174774eaca9122b1e47b9bfc1f780cdd3077 # v1.0.3
+      - uses: SM-Forge/deployment-workflows/.github/actions/sonar-maven@3e67713ca82203e44667316e47cdf818c03ce74a # v1.0.4
         with:
           sonar-token: ${{ secrets.sonar-token }}
           project-key: ${{ vars.SONAR_ORGANIZATION }}_${{ inputs.service-name }}
@@ -36,7 +36,7 @@ jobs:
 
   image:
     needs: verify
-    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@b6c4174774eaca9122b1e47b9bfc1f780cdd3077 # v1.0.3
+    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@3e67713ca82203e44667316e47cdf818c03ce74a # v1.0.4
     with:
       service-name: ${{ inputs.service-name }}
       context: ${{ inputs.working-directory }}
