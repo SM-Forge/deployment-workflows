@@ -26,3 +26,12 @@ Reusable GitHub Actions workflows for SM-Forge services (ADR 0010 in
 ## Releasing this repo
 
 Tag `v1.x.y`, then move `v1` to it. Third-party actions are pinned by commit SHA (Renovate keeps them current).
+
+## Pinning (org policy: every action pinned to a full SHA)
+
+The org requires full commit SHAs, also for `SM-Forge/*`, so `@v1` does not work.
+- Callers pin `SM-Forge/deployment-workflows/.github/workflows/<wf>.yml@<sha> # vX.Y.Z`;
+  Renovate bumps the SHA and comment.
+- Inside this repo, workflows reference its own actions and workflows by the SHA of
+  an earlier commit that contains them. Changing an action is therefore two commits:
+  1. change the action; 2. bump the internal SHAs to commit 1. Then tag.

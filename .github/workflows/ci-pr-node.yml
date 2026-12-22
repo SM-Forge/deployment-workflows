@@ -20,22 +20,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }   # Sonar needs history for new-code detection
-      - uses: SM-Forge/deployment-workflows/.github/actions/node-verify@v1
+      - uses: SM-Forge/deployment-workflows/.github/actions/node-verify@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
         with:
           node-version: ${{ inputs.node-version }}
           working-directory: ${{ inputs.working-directory }}
           coverage-threshold: ${{ inputs.coverage-threshold }}
-      - uses: SM-Forge/deployment-workflows/.github/actions/sonar-node@v1
+      - uses: SM-Forge/deployment-workflows/.github/actions/sonar-node@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
         with:
           sonar-token: ${{ secrets.sonar-token }}
           project-key: ${{ vars.SONAR_ORGANIZATION }}_${{ inputs.service-name }}
           organization: ${{ vars.SONAR_ORGANIZATION }}
           working-directory: ${{ inputs.working-directory }}
   gitleaks:
-    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@v1
+    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
   image:
     needs: verify
-    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@v1
+    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
     with:
       service-name: ${{ inputs.service-name }}
       context: ${{ inputs.working-directory }}
