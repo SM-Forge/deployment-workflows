@@ -35,3 +35,9 @@ The org requires full commit SHAs, also for `SM-Forge/*`, so `@v1` does not work
 - Inside this repo, workflows reference its own actions and workflows by the SHA of
   an earlier commit that contains them. Changing an action is therefore two commits:
   1. change the action; 2. bump the internal SHAs to commit 1. Then tag.
+
+## SonarCloud
+
+Projects come from SonarCloud's GitHub import: key `<Owner>_<repo>` (case as on
+GitHub, e.g. `SM-Forge_hello`). Service repos analyse in CI (coverage), so add-a-service
+switches **Automatic Analysis off** for them; other repos keep Automatic Analysis.

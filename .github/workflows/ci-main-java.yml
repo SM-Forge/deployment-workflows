@@ -29,7 +29,7 @@ jobs:
       - uses: SM-Forge/deployment-workflows/.github/actions/sonar-maven@3e67713ca82203e44667316e47cdf818c03ce74a # v1.0.4
         with:
           sonar-token: ${{ secrets.sonar-token }}
-          project-key: ${{ vars.SONAR_ORGANIZATION }}_${{ inputs.service-name }}
+          project-key: ${{ github.repository_owner }}_${{ github.event.repository.name }}   # = SonarCloud GitHub-import key (case-sensitive)
           organization: ${{ vars.SONAR_ORGANIZATION }}
           working-directory: ${{ inputs.working-directory }}
           java-version: ${{ inputs.java-version }}
