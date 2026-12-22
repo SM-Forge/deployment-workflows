@@ -1,0 +1,33 @@
+name: Node verify
+description: Install, lint, format check, typecheck, unit tests with coverage threshold, build (contract: README).
+inputs:
+  node-version: { default: "22" }
+  working-directory: { default: "." }
+  coverage-threshold: { default: "70" }
+outputs:
+  coverage-percentage: { value: "${{ steps.coverage.outputs.percentage }}" }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm ci }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run lint }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run format:check }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run typecheck }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run test:coverage }
+    - id: coverage
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env: { THRESHOLD: "${{ inputs.coverage-threshold }}" }
+      run: |
+        R=coverage/coverage-summary.json
+        [ -f "$R" ] || { echo "::error::$R missing: add the json-summary coverage reporter"; exit 1; }
+        PCT=$(node -p "require('./$R').total.lines.pct")
+        echo "percentage=$PCT" >> "$GITHUB_OUTPUT"
+        echo "Line coverage: $PCT% (threshold $THRESHOLD%)"
+        node -e "process.exit($PCT < $THRESHOLD ? 1 : 0)" || { echo "::error::coverage $PCT% < $THRESHOLD%"; exit 1; }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run build }

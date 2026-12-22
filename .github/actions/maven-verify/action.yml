@@ -1,0 +1,15 @@
+name: Maven verify
+description: ./mvnw verify with a JaCoCo line-coverage minimum (contract: README).
+inputs:
+  java-version: { default: "21" }
+  working-directory: { default: "." }
+  coverage-threshold: { default: "70" }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with: { distribution: temurin, java-version: "${{ inputs.java-version }}", cache: maven }
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env: { THRESHOLD: "${{ inputs.coverage-threshold }}" }
+      run: ./mvnw --batch-mode clean verify -Djacoco.line.coverage.minimum="$(awk "BEGIN{print $THRESHOLD/100}")"

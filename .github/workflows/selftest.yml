@@ -1,0 +1,13 @@
+name: selftest
+# Calls this repo's own @v1 like a service repo would: checks the org's SHA-pinning
+# policy accepts internal @v1 refs, gitleaks runs, and both native runners build.
+on:
+  workflow_dispatch: {}
+  push: { tags: ["v1"] }
+permissions: { contents: read, packages: write }
+jobs:
+  gitleaks:
+    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@v1
+  image:
+    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@v1
+    with: { service-name: selftest, context: tests/fixture, push: false }

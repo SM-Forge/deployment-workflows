@@ -1,0 +1,69 @@
+name: ci-release
+# On tag vX.Y.Z: the tagged commit must be on main; re-tag its existing sha-<short>
+# index as vX.Y.Z (no rebuild); dispatch promote.yml in <service>-cd for staging (ADR 0010).
+on:
+  workflow_call:
+    inputs:
+      service-name: { type: string, required: true }
+      cd-repository: { type: string, default: "", description: "owner/repo; default <owner>/<service-name>-cd" }
+    secrets:
+      automation-app-private-key: { required: true }
+    outputs:
+      image-digest: { value: "${{ jobs.retag.outputs.digest }}" }
+permissions: { contents: read, packages: write }
+jobs:
+  retag:
+    runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.t.outputs.digest }}
+      commit: ${{ steps.c.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - id: c
+        env: { TAG: "${{ github.ref_name }}", BRANCH: "${{ github.event.repository.default_branch }}" }
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag $TAG is not vX.Y.Z"; exit 1; }
+          COMMIT=$(git rev-list -n 1 "refs/tags/$TAG")
+          git merge-base --is-ancestor "$COMMIT" "origin/$BRANCH" || { echo "::error::$TAG is not on $BRANCH"; exit 1; }
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+      - uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b # v0.7
+        with: { version: v0.22.1 }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: t
+        env:
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ inputs.service-name }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ steps.c.outputs.commit }}
+        run: |
+          IMAGE="ghcr.io/${OWNER,,}/$NAME"
+          DIGEST=$(crane digest "$IMAGE:sha-${COMMIT::7}") || { echo "::error::no image $IMAGE:sha-${COMMIT::7}; did main CI finish?"; exit 1; }
+          crane tag "$IMAGE@$DIGEST" "$TAG"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "### $IMAGE:$TAG → $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+  dispatch:
+    needs: retag
+    runs-on: ubuntu-24.04
+    steps:
+      - id: repo
+        env: { CD: "${{ inputs.cd-repository }}", OWNER: "${{ github.repository_owner }}", NAME: "${{ inputs.service-name }}" }
+        run: |
+          CD=${CD:-$OWNER/$NAME-cd}
+          echo "full=$CD" >> "$GITHUB_OUTPUT"; echo "name=${CD#*/}" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.automation-app-private-key }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ steps.repo.outputs.name }}
+          permission-actions: write
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CD: ${{ steps.repo.outputs.full }}
+          DIGEST: ${{ needs.retag.outputs.digest }}
+          COMMIT: ${{ needs.retag.outputs.commit }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run promote.yml --repo "$CD" --ref main -f environment=staging -f image_digest="$DIGEST" -f image_tag="$TAG" -f source_commit="$COMMIT"

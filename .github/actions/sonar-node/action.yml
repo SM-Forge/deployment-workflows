@@ -1,0 +1,19 @@
+name: Sonar (Node)
+description: SonarCloud analysis + quality gate. Same job as node-verify, after it (reads coverage/lcov.info). Structural config lives in sonar-project.properties.
+inputs:
+  sonar-token: { required: true }
+  project-key: { required: true }
+  organization: { required: true }
+  working-directory: { default: "." }
+runs:
+  using: composite
+  steps:
+    - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+      env: { SONAR_TOKEN: "${{ inputs.sonar-token }}" }
+      with:
+        # quote whole -D tokens: the action's tokenizer keeps quotes placed only around the value
+        args: >
+          "-Dsonar.projectBaseDir=${{ inputs.working-directory }}"
+          "-Dsonar.projectKey=${{ inputs.project-key }}"
+          "-Dsonar.organization=${{ inputs.organization }}"
+          -Dsonar.qualitygate.wait=true

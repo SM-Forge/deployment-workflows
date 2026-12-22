@@ -1,0 +1,84 @@
+name: build-image
+# One native runner per platform, push by digest, then a multi-arch index tagged sha-<short>.
+on:
+  workflow_call:
+    inputs:
+      service-name: { type: string, required: true }
+      context: { type: string, default: "." }
+      dockerfile: { type: string, default: "Dockerfile" }
+      platforms: { type: string, default: "", description: "comma-separated; default vars.IMAGE_PLATFORMS" }
+      push: { type: boolean, default: false }
+    outputs:
+      image-digest: { value: "${{ jobs.merge.outputs.digest }}" }
+      image: { value: "${{ jobs.prepare.outputs.image }}" }
+permissions: { contents: read, packages: write }
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      image: ${{ steps.p.outputs.image }}
+      matrix: ${{ steps.p.outputs.matrix }}
+      tag: ${{ steps.p.outputs.tag }}
+    steps:
+      - id: p
+        env:
+          PLATFORMS: ${{ inputs.platforms || vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ inputs.service-name }}
+        run: |
+          {
+            echo "image=ghcr.io/${OWNER,,}/$NAME"
+            echo "tag=sha-${GITHUB_SHA::7}"
+            echo "matrix=$(jq -cn --arg p "$PLATFORMS" '[$p | split(",")[] | {platform: ., runner: (if . == "linux/arm64" then "ubuntu-24.04-arm" else "ubuntu-24.04" end), arch: (split("/")[1])}]')"
+          } >> "$GITHUB_OUTPUT"
+  build:
+    needs: prepare
+    strategy:
+      matrix: { include: "${{ fromJSON(needs.prepare.outputs.matrix) }}" }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: inputs.push
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.context }}/${{ inputs.dockerfile }}
+          platforms: ${{ matrix.platform }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          outputs: ${{ inputs.push && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', needs.prepare.outputs.image) || 'type=cacheonly' }}
+          cache-from: type=gha,scope=${{ inputs.service-name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.service-name }}-${{ matrix.arch }}
+      - if: inputs.push
+        env: { DIGEST: "${{ steps.build.outputs.digest }}" }
+        run: mkdir -p digests && touch "digests/${DIGEST#sha256:}"
+      - if: inputs.push
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "digests-${{ matrix.arch }}", path: digests/*, retention-days: 1, if-no-files-found: error }
+  merge:
+    if: inputs.push
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.idx.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: digests-*, merge-multiple: true, path: digests }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: idx
+        working-directory: digests
+        env: { IMAGE: "${{ needs.prepare.outputs.image }}", TAG: "${{ needs.prepare.outputs.tag }}" }
+        run: |
+          SOURCES=(); for d in *; do SOURCES+=("$IMAGE@sha256:$d"); done
+          docker buildx imagetools create -t "$IMAGE:$TAG" "${SOURCES[@]}"
+          DIGEST=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | jq -r .digest)
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::bad index digest"; exit 1; }
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "### $IMAGE:$TAG → $DIGEST" >> "$GITHUB_STEP_SUMMARY"

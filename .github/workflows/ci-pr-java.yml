@@ -1,0 +1,44 @@
+name: ci-pr-java
+on:
+  workflow_call:
+    inputs:
+      service-name: { type: string, required: true }
+      java-version: { type: string, default: "21" }
+      working-directory: { type: string, default: "." }
+      coverage-threshold: { type: string, default: "70" }
+      dockerfile: { type: string, default: "Dockerfile" }
+    secrets:
+      sonar-token: { required: true }
+
+permissions: { contents: read, packages: write, pull-requests: read }
+concurrency:
+  group: ci-pr-${{ github.repository }}-${{ inputs.service-name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }   # Sonar needs history for new-code detection
+      - uses: SM-Forge/deployment-workflows/.github/actions/maven-verify@v1
+        with:
+          java-version: ${{ inputs.java-version }}
+          working-directory: ${{ inputs.working-directory }}
+          coverage-threshold: ${{ inputs.coverage-threshold }}
+      - uses: SM-Forge/deployment-workflows/.github/actions/sonar-maven@v1
+        with:
+          sonar-token: ${{ secrets.sonar-token }}
+          project-key: ${{ vars.SONAR_ORGANIZATION }}_${{ inputs.service-name }}
+          organization: ${{ vars.SONAR_ORGANIZATION }}
+          working-directory: ${{ inputs.working-directory }}
+          java-version: ${{ inputs.java-version }}
+  gitleaks:
+    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@v1
+  image:
+    needs: verify
+    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@v1
+    with:
+      service-name: ${{ inputs.service-name }}
+      context: ${{ inputs.working-directory }}
+      dockerfile: ${{ inputs.dockerfile }}
+      push: false

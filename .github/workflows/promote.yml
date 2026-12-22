@@ -1,0 +1,57 @@
+name: promote
+# Called by <service>-cd/.github/workflows/promote.yml (ADR 0010).
+# staging: writes the given digest to values/staging.yaml.
+# prod: takes no digest; copies staging's. GitHub Environment "prod" requires a reviewer.
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+      image_digest: { type: string, default: "" }
+      image_tag: { type: string, default: "" }
+      source_commit: { type: string, default: "" }
+    secrets:
+      automation-app-private-key: { required: true }
+permissions: { contents: read }
+concurrency:
+  group: promote-${{ github.repository }}-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.automation-app-private-key }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { token: "${{ steps.app.outputs.token }}", ref: main }
+      - env:
+          ENV: ${{ inputs.environment }}
+          DIGEST: ${{ inputs.image_digest }}
+          TAG: ${{ inputs.image_tag }}
+          COMMIT: ${{ inputs.source_commit }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          case "$ENV" in
+            staging) [ -n "$DIGEST" ] || { echo "::error::staging needs image_digest"; exit 1; } ;;
+            prod)    [ -z "$DIGEST" ] || { echo "::error::prod takes no digest; it copies staging's"; exit 1; }
+                     DIGEST=$(yq '.image.digest // ""' values/staging.yaml)
+                     TAG=$(yq '.image.tag // ""' values/staging.yaml) ;;
+            *) echo "::error::unknown environment $ENV"; exit 1 ;;
+          esac
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::invalid digest '$DIGEST'"; exit 1; }
+          F="values/$ENV.yaml"; [ -f "$F" ] || { echo "::error::$F missing"; exit 1; }
+          D="$DIGEST" T="$TAG" yq -i '.image.digest = strenv(D) | .image.tag = strenv(T)' "$F"
+          if git diff --quiet; then echo "$F already at $DIGEST"; exit 0; fi
+          BOT_ID=$(gh api "users/${APP_SLUG}[bot]" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${BOT_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git commit -qam "promote $ENV: ${TAG:-untagged} (${DIGEST:7:12})" -m "source commit: ${COMMIT:-n/a}"
+          git push -q origin HEAD:main
+          echo "### $ENV → ${TAG} $DIGEST" >> "$GITHUB_STEP_SUMMARY"
