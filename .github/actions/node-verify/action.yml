@@ -14,11 +14,11 @@ runs:
         node-version: ${{ inputs.node-version }}
         cache: npm
         cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
-    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm ci --ignore-scripts }
-    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run lint }
-    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run format:check }
-    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run typecheck }
-    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run test:coverage }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: "npm ci --ignore-scripts" }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: "npm run lint" }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: "npm run format:check" }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: "npm run typecheck" }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: "npm run test:coverage" }
     - id: coverage
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -30,4 +30,4 @@ runs:
         echo "percentage=$PCT" >> "$GITHUB_OUTPUT"
         echo "Line coverage: $PCT% (threshold $THRESHOLD%)"
         node -e "process.exit($PCT < $THRESHOLD ? 1 : 0)" || { echo "::error::coverage $PCT% < $THRESHOLD%"; exit 1; }
-    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: npm run build }
+    - { shell: bash, working-directory: "${{ inputs.working-directory }}", run: "npm run build" }
