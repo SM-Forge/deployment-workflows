@@ -27,22 +27,31 @@ jobs:
           COMMIT=$(git rev-list -n 1 "refs/tags/$TAG")
           git merge-base --is-ancestor "$COMMIT" "origin/$BRANCH" || { echo "::error::$TAG is not on $BRANCH"; exit 1; }
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
-      - uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b # v0.7
-        with: { version: v0.22.1 }
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - id: t
         env:
           OWNER: ${{ github.repository_owner }}
           NAME: ${{ inputs.service-name }}
           TAG: ${{ github.ref_name }}
           COMMIT: ${{ steps.c.outputs.commit }}
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Registry API instead of a third-party action (org policy): copy the index
+        # bytes to the new tag, so the digest is unchanged by construction.
         run: |
-          IMAGE="ghcr.io/${OWNER,,}/$NAME"
-          DIGEST=$(crane digest "$IMAGE:sha-${COMMIT::7}") || { echo "::error::no image $IMAGE:sha-${COMMIT::7}; did main CI finish?"; exit 1; }
-          crane tag "$IMAGE@$DIGEST" "$TAG"
+          set -euo pipefail
+          REPO="${OWNER,,}/$NAME"; SRC="sha-${COMMIT::7}"
+          TOKEN=$(curl -fsS -u "$ACTOR:$GH_TOKEN" "https://ghcr.io/token?scope=repository:$REPO:pull,push" | jq -r .token)
+          ACCEPT="application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json"
+          curl -fsS -D get.h -o index.json -H "Authorization: Bearer $TOKEN" -H "Accept: $ACCEPT" \
+            "https://ghcr.io/v2/$REPO/manifests/$SRC" || { echo "::error::no image ghcr.io/$REPO:$SRC; did main CI finish?"; exit 1; }
+          TYPE=$(grep -i '^content-type:' get.h | cut -d' ' -f2 | tr -d '\r')
+          DIGEST="sha256:$(sha256sum index.json | cut -d' ' -f1)"
+          curl -fsS -D put.h -o /dev/null -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: $TYPE" \
+            --data-binary @index.json "https://ghcr.io/v2/$REPO/manifests/$TAG"
+          PUT=$(grep -i '^docker-content-digest:' put.h | cut -d' ' -f2 | tr -d '\r')
+          [ "$PUT" = "$DIGEST" ] || { echo "::error::digest changed: $DIGEST -> $PUT"; exit 1; }
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
-          echo "### $IMAGE:$TAG → $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          echo "### ghcr.io/$REPO:$TAG → $DIGEST" >> "$GITHUB_STEP_SUMMARY"
   dispatch:
     needs: retag
     runs-on: ubuntu-24.04
