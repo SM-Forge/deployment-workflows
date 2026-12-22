@@ -20,12 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }   # Sonar needs history for new-code detection
-      - uses: SM-Forge/deployment-workflows/.github/actions/maven-verify@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
+      - uses: SM-Forge/deployment-workflows/.github/actions/maven-verify@f71a26eff1cf3d478d2ac9182131dd2530ff615c # v1.0.2
         with:
           java-version: ${{ inputs.java-version }}
           working-directory: ${{ inputs.working-directory }}
           coverage-threshold: ${{ inputs.coverage-threshold }}
-      - uses: SM-Forge/deployment-workflows/.github/actions/sonar-maven@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
+      - uses: SM-Forge/deployment-workflows/.github/actions/sonar-maven@f71a26eff1cf3d478d2ac9182131dd2530ff615c # v1.0.2
         with:
           sonar-token: ${{ secrets.sonar-token }}
           project-key: ${{ vars.SONAR_ORGANIZATION }}_${{ inputs.service-name }}
@@ -33,10 +33,10 @@ jobs:
           working-directory: ${{ inputs.working-directory }}
           java-version: ${{ inputs.java-version }}
   gitleaks:
-    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
+    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@f71a26eff1cf3d478d2ac9182131dd2530ff615c # v1.0.2
   image:
     needs: verify
-    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
+    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@f71a26eff1cf3d478d2ac9182131dd2530ff615c # v1.0.2
     with:
       service-name: ${{ inputs.service-name }}
       context: ${{ inputs.working-directory }}
