@@ -7,7 +7,7 @@ on:
 permissions: { contents: read, packages: write }
 jobs:
   gitleaks:
-    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@v1
+    uses: SM-Forge/deployment-workflows/.github/workflows/gitleaks.yml@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
   image:
-    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@v1
+    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@e0cf2654c2bbc18f8a3930b309a1fea6ad8fb92c # v1.0.0
     with: { service-name: selftest, context: tests/fixture, push: false }
