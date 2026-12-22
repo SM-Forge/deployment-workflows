@@ -1,5 +1,5 @@
 name: Sonar (Node)
-description: SonarCloud analysis + quality gate. Same job as node-verify, after it (reads coverage/lcov.info). Structural config lives in sonar-project.properties.
+description: "SonarCloud analysis + quality gate. Same job as node-verify, after it (reads coverage/lcov.info). Structural config lives in sonar-project.properties."
 inputs:
   sonar-token: { required: true }
   project-key: { required: true }

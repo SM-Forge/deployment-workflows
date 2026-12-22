@@ -1,5 +1,5 @@
 name: Maven verify
-description: ./mvnw verify with a JaCoCo line-coverage minimum (contract: README).
+description: "./mvnw verify with a JaCoCo line-coverage minimum (contract: README)."
 inputs:
   java-version: { default: "21" }
   working-directory: { default: "." }
