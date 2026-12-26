@@ -35,7 +35,7 @@ jobs:
 
   image:
     needs: verify
-    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@3e67713ca82203e44667316e47cdf818c03ce74a # v1.0.4
+    uses: SM-Forge/deployment-workflows/.github/workflows/build-image.yml@5ffce2864a36a063b41023a9b13e926335beb02e # v1.0.7
     with:
       service-name: ${{ inputs.service-name }}
       context: ${{ inputs.working-directory }}
