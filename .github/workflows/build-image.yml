@@ -53,7 +53,9 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           outputs: ${{ inputs.push && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', needs.prepare.outputs.image) || 'type=cacheonly' }}
           cache-from: type=gha,scope=${{ inputs.service-name }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ inputs.service-name }}-${{ matrix.arch }}
+          # A pull request only reads: nobody else could read what it saves, and it
+          # would push the main branch's layers out of the repository's 10 GB.
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}-{1}', inputs.service-name, matrix.arch) || '' }}
       - if: inputs.push
         env: { DIGEST: "${{ steps.build.outputs.digest }}" }
         run: mkdir -p digests && touch "digests/${DIGEST#sha256:}"
